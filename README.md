@@ -201,7 +201,7 @@ TomcatVulnToolkit/
 |---|---|
 | [docs/usage.md](docs/usage.md) | 使用方法、检测功能详解、支持漏洞、免杀说明、详细 FAQ 与日志说明 |
 | [docs/configuration.md](docs/configuration.md) | `config.yaml` 各字段与命令行参数详解、代理/TLS 配置、校验规则 |
-| [docs/code_status.md](docs/code_status.md) | 当前代码状态、AUD-01 ~ AUD-10 修复状态、验证记录与待确认事项 |
+| [docs/code_status.md](docs/code_status.md) | 当前代码状态、AUD-01 ~ AUD-10 修复状态、验证记录与已确认维持现状事项 |
 | [docs/code_audit_report.md](docs/code_audit_report.md) | 白盒代码审计与质量评价报告（修复前快照，AUD-01 ~ AUD-10） |
 | [docs/shell_payload_audit.md](docs/shell_payload_audit.md) | Shell 载荷统一读取与校验排查记录 |
 
@@ -240,7 +240,7 @@ TomcatVulnToolkit/
 - 仅对**自有或已获得明确书面授权**的目标执行检测与利用；
 - `config.yaml` 内嵌了完整 JSP 载荷，请勿将本项目直接公开部署或用于未授权场景；
 - 终端日志中的密码已脱敏为 `***`；`success.txt` 仍保留完整命中凭据用于后续利用，请妥善保管输出文件并在共享前脱敏；
-- Git 历史中仍保留早期提交的第三方代理 IP 与已删除的 `data/shell.jsp` 对象；公开仓库前请按 [docs/code_status.md](docs/code_status.md) 的说明清理历史，详见 [docs/code_audit_report.md](docs/code_audit_report.md) AUD-09。
+- Git 历史中仍保留早期提交的第三方代理 IP 与已删除的 `data/shell.jsp` 对象（经确认暂不清理）；如日后公开仓库，请先按 [docs/code_status.md](docs/code_status.md) 第 8 节第 7 条的说明清理历史，详见 [docs/code_audit_report.md](docs/code_audit_report.md) AUD-09。
 
 ---
 
