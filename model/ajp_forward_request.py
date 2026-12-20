@@ -168,11 +168,12 @@ class AjpForwardRequest:
         res = []
         socket.sendall(self.serialize())
         if self.method == POST:
-            # 当前实现未发送 POST 请求体，直接返回避免阻塞等待响应
-            return res
+            # AJP POST 请求体发送尚未实现，显式报错而不是静默返回空响应
+            raise NotImplementedError("AJP POST 请求体发送尚未实现")
 
         r = AjpResponse.receive(stream)
-        assert r.prefix_code == AjpResponse.SEND_HEADERS
+        if r.prefix_code != AjpResponse.SEND_HEADERS:
+            raise RuntimeError(f"期望 AJP SEND_HEADERS 响应包，实际收到: {r.prefix_code}")
         res.append(r)
         if save_cookies and 'Set-Cookie' in r.response_headers:
             self.headers['SC_REQ_COOKIE'] = r.response_headers['Set-Cookie']
