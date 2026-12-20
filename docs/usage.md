@@ -174,8 +174,8 @@ check_cve_2017_12615_and_cnvd_2020_10487(url, config, client)   # CVE-2017-12615
 | 配置校验 | 已覆盖全部 section、嵌套字段、类型与取值范围；单检测阶段与单 URL 任务异常均隔离 |
 | 临时文件 | WAR 与临时 JSP 位于 `tempfile` 创建的 `tomcatscan_*` 目录，`O_EXCL + 0600`；成功或异常均清理，ZIP 失败不再残留 WAR |
 | AJP 编解码 | 已修复 UTF-8 字节长度、无符号长度、body chunk 尾 NUL、POST 显式 `NotImplementedError`、响应校验异常替代 `assert`、未知方法抛 `ValueError` |
-| 工程化 | 已新增 `tests/`（27 个 unittest 用例）；`TomcatScan.py` 拆分至 437 行；仍有未被引用模块与 `model/Tomcat/Tomcat.py` 的 PascalCase 命名，类型标注仅覆盖新增/修改函数 |
-| 待确认事项 | Git 历史仍保留早期代理 IP 与 `data/shell.jsp` 对象（需重写历史才能清除）；README 作者语第 6 条仍保留默认 Webshell 口令/密钥；随机文件名保持 8 位十六进制（64 位安全性提升需另行确认） |
+| 工程化 | 已新增 `tests/`（27 个 unittest 用例）；`TomcatScan.py` 拆分至 437 行；未被引用模块与 `model/Tomcat/Tomcat.py` 的 PascalCase 命名、类型标注覆盖范围经确认维持现状 |
+| 已确认维持现状 | 以下 7 项经用户确认暂不处理：Git 历史保留早期代理 IP 与 `data/shell.jsp` 对象；README 作者语第 6 条保留默认 Webshell 口令/密钥；死代码 `model/ajp_body_request.py`、`model/not_found_exception.py` 保留；`model/Tomcat/Tomcat.py` 不改名；随机文件名保持 8 位十六进制；`success.txt` 保留完整凭据（0600）；CVE-2024-50379 命中返回探针 JSP 地址、不再自动上传 Shell。详见 [code_status.md](code_status.md) 第 8 节 |
 | 合规 | 仅限自有或已明确书面授权的目标；仓库内嵌完整 JSP 载荷，禁止公开分发或未授权使用 |
 
 ---
