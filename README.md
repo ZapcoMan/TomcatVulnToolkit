@@ -43,7 +43,6 @@ TomcatVulnToolkit/
 │   └── common.py
 ├── data/
 │   ├── passwd.txt
-│   ├── shell.jsp
 │   ├── urls.txt
 │   └── user.txt
 ├── model/
@@ -70,7 +69,6 @@ TomcatVulnToolkit/
 
 - **common/common.py**: 提供通用工具函数（AJP 字符串打包/解包、随机 User-Agent）。
 - **config.yaml**: 配置文件，包含线程池、代理、重试机制、AJP 与 CVE-2024-50379 检测、文件路径等配置信息。
-- **data/shell.jsp**: 外置的 JSP Shell 载荷内容。
 - **README.md**: 项目的使用说明文档。
 - **model/ajp_body_request.py**: 处理 AJP Body 请求的序列化和发送。
 - **model/ajp_forward_request.py**: 处理 AJP Forward 请求的创建、序列化和解析。
@@ -128,7 +126,7 @@ TomcatVulnToolkit/
 
 1. 准备包含 URL、用户名和密码的文本文件，分别命名为 `urls.txt`、`user.txt` 和 `passwd.txt`，放在 `data/` 目录下。
 2. `data/urls.txt` 保存格式：`http://127.0.0.1:8080` 或 `http://127.0.0.1:8080/manager/html`，脚本会自行判断处理。
-3. 在 `config.yaml` 中配置文件路径和其他设置；将 JSP 载荷放到 `data/shell.jsp` 并通过 `files.shell_file` 引用。
+3. 在 `config.yaml` 中配置文件路径和其他设置（Shell 载荷内嵌于 `files.shell_file_content`）。
 4. 运行脚本，将会在 `success.txt` 文件中记录成功利用漏洞信息。
 
 ```bash
@@ -148,7 +146,7 @@ python TomcatScan.py -c config.yaml --proxy      # 使用配置文件中的 prox
 
 配置文件 `config.yaml` 包含了项目的各项配置参数，用户可以根据需要进行修改。主要配置项包括：
 
-- `files`: 文件路径配置（含 `shell_file`）
+- `files`: 文件路径配置（含 `shell_file_content` 内嵌载荷）
 - `thread_pool`: 线程池配置
 - `retry`: 重试机制配置
 - `cnvd_2020_10487`: CNVD-2020-10487 漏洞检测配置
