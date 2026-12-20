@@ -1,6 +1,7 @@
 # 当前代码状态分析与修复记录
 
 - 更新时间：2026-12-20
+- 决策记录：2026-12-20 用户确认第 8 节 7 项均**维持现状、暂不处理**
 - 扫描对象：仓库全部源码（`TomcatScan.py`、`common/`、`model/`、`pocs/`、`tests/`）
 - 验证方式：静态阅读 + `compileall` + 27 个本地单元测试（`unittest`，仅访问 `127.0.0.1` 本地回环服务）
 - 关联文档：[code_audit_report.md](code_audit_report.md)（修复前审计快照，AUD-01 ~ AUD-10）、[shell_payload_audit.md](shell_payload_audit.md)（历史记录）、[usage.md](usage.md)、[configuration.md](configuration.md)
@@ -26,8 +27,8 @@
 | `common/war.py` | 104 | 受限临时目录 WAR 打包（Shell + 验证探针）与清理 | 被 `TomcatScan.py` 引用 |
 | `model/ajp_forward_request.py` | 192 | AJP Forward 请求序列化/解析/收发、常量定义 | 被 `model/Tomcat/` 引用 |
 | `model/ajp_response.py` | 92 | AJP 响应解析（头、body chunk、结束响应） | 被 `ajp_forward_request.py`、`ajp_body_request.py` 引用 |
-| `model/ajp_body_request.py` | 65 | AJP Body 请求分片序列化与收发 | **未被任何模块引用（死代码，待确认是否删除）** |
-| `model/not_found_exception.py` | 10 | 自定义 `NotFoundException` | **未被任何模块引用（死代码，待确认是否删除）** |
+| `model/ajp_body_request.py` | 65 | AJP Body 请求分片序列化与收发 | **未被任何模块引用（已确认保留，维持现状）** |
+| `model/not_found_exception.py` | 10 | 自定义 `NotFoundException` | **未被任何模块引用（已确认保留，维持现状）** |
 | `model/Tomcat/Tomcat.py` | 104 | AJP socket 连接（超时/关闭）与 `perform_request` | 被 `TomcatScan.py` 引用 |
 | `model/Tomcat/constants.py` | 67 | AJP Forward 请求模板（常量复用 `ajp_forward_request`） | 被 `model/Tomcat/Tomcat.py` 引用 |
 | `pocs/cve_2024_50379.py` | 226 | CVE-2024-50379 条件竞争检测（探针标记验证、共享线程池） | 被 `TomcatScan.py` 引用 |
@@ -106,18 +107,18 @@ main(argv)
 | AUD-02 | 高 | 仅凭 HTTP 状态码判定成功 | **已修复** | 弱口令禁止重定向 + `JSESSIONID` + Manager 特征；CVE-2017 / CVE-2024 / WAR 部署均使用随机 token 探针回显验证；WAR 内内置探针 JSP；本地模拟误报用例全部被拒绝 |
 | AUD-03 | 高 | 嵌套线程池线程失控、参数写死 | **已修复** | CVE-2024 使用全局共享请求池（由 `main` 创建并传入），`workers`（≤64）/`race_rounds`/`request_timeout`/`round_delay` 入配置；`TomcatScan` 不再为每个 URL 创建内层池 |
 | AUD-04 | 中 | 代理仅覆盖弱口令登录 | **已修复** | 所有 HTTP 请求统一经 `HttpClient`，代理全量生效；AJP 原始 socket 不走 HTTP 代理（已在文档标注） |
-| AUD-05 | 中 | 明文凭据入日志与成功文件；README 公开默认口令/密钥 | **部分修复（代码部分已修，文档部分待确认）** | 日志密码已脱敏为 `***`；`success.txt` 保留完整凭据用于后续利用但以 `0600` 权限创建；`README` 作者语第 6 条按此前要求保持内容不变，默认口令/密钥是否删除待确认 |
+| AUD-05 | 中 | 明文凭据入日志与成功文件；README 公开默认口令/密钥 | **代码部分已修复；文档部分已确认维持现状** | 日志密码已脱敏为 `***`；`success.txt` 保留完整凭据用于后续利用但以 `0600` 权限创建；`README` 作者语第 6 条按此前要求保持内容不变，默认口令/密钥经确认保留（见第 8 节） |
 | AUD-06 | 中 | 配置校验缺口与任务异常传播 | **已修复** | `validate_config` 覆盖全部 section/嵌套字段/类型/范围；`combination_per_thread<=0` 被拦截且 `adjust_thread_pool_size` 显式抛 `ValueError`；`detect_and_check` 各阶段与 `main` `future.result()` 均捕获异常；URL 经 `filter_valid_urls` 过滤 |
 | AUD-07 | 中 | 临时文件位于 CWD、ZIP 失败残留 WAR | **已修复** | `tempfile.mkdtemp`（`tomcatscan_*`）+ `O_EXCL` + `0600`；`finally`/异常分支清理临时 JSP、WAR 与临时目录；ZIP 失败无残留（测试覆盖） |
 | AUD-08 | 低 | AJP 编解码缺陷与未完成实现 | **已修复** | `pack_string` 按 UTF-8 字节数、`unpack_string` 无符号 + `0xFFFF` null；body chunk 只读声明长度并消费尾 NUL；POST 显式 `NotImplementedError`；`assert` 替换为异常；未知方法抛 `ValueError` |
-| AUD-09 | 低 | Git 历史残留代理 IP 与 `data/shell.jsp` 对象 | **未修复（待确认）** | 需重写 Git 历史（`git filter-repo`/BFG），不可逆；按约定未擅自执行，命令与影响见第 8 节 |
-| AUD-10 | 低 | 工程规范问题 | **大部分已修复** | `config.yaml` 代理 `/n` 字面量已修正；`TomcatScan.py` 438 行（拆分 `common/scan_utils.py`、`common/war.py`、`common/http_client.py`）；`constants.py` 重复常量已合并；`get_random_user_agent` 改名、`import random` 与 `Tomcat.py` 的 `print` 已移除；`logging.basicConfig` 不再在 import 时执行；新增 27 个测试。**剩余**：死代码文件未删除、`model/Tomcat/Tomcat.py` 仍为 PascalCase、类型标注仅覆盖新增/修改函数 |
+| AUD-09 | 低 | Git 历史残留代理 IP 与 `data/shell.jsp` 对象 | **未处理（已确认维持现状）** | 历史重写不可逆，经用户确认暂不清理；如日后需清理，命令与影响见第 8 节第 7 条 |
+| AUD-10 | 低 | 工程规范问题 | **大部分已修复** | `config.yaml` 代理 `/n` 字面量已修正；`TomcatScan.py` 438 行（拆分 `common/scan_utils.py`、`common/war.py`、`common/http_client.py`）；`constants.py` 重复常量已合并；`get_random_user_agent` 改名、`import random` 与 `Tomcat.py` 的 `print` 已移除；`logging.basicConfig` 不再在 import 时执行；新增 27 个测试。**剩余（经确认均维持现状）**：死代码文件保留未删除、`model/Tomcat/Tomcat.py` 保持 PascalCase 命名、类型标注仅覆盖新增/修改函数 |
 
 ### 6.1 历史补充观察的处理
 
 - 恒真分支 `if not base_url.endswith('/manager/html')` 已删除，`clean_url()` 后直接拼接 `/manager/html`；
 - 动态线程池仍按组合总数计算并按 URL 数量封顶，说明文档已同步；
-- 随机名保持用户要求的 8 位十六进制（32 bit 空间）；审计曾建议提高到 16 位（64 bit），是否调整待确认；
+- 随机名保持 8 位十六进制（32 bit 空间）；审计曾建议提高到 16 位（64 bit），已确认维持 8 位不改；
 - `_build_base_urls()` 行为未变（无协议补 `http://`，未带端口使用配置端口）。
 
 ## 7. 配置与文档状态
@@ -142,22 +143,23 @@ main(argv)
 | `docs/code_audit_report.md` | 保留为修复前审计快照，行号与问题描述对应修复前代码 |
 | `docs/shell_payload_audit.md` | 保留为历史排查记录 |
 
-## 8. 待你确认的事项（未擅自处理）
+## 8. 已确认维持现状的事项（2026-12-20 确认暂不处理）
 
-1. **README 作者语第 6 条默认 Webshell 口令/密钥**：此前你要求作者语“内容不改”，本次未修改；是否删除 `pass`/`xc` 或迁移到受控内部文档？
-2. **死代码文件**：`model/ajp_body_request.py`、`model/not_found_exception.py` 无任何引用，是否删除？（此前你要求为这两个文件改名保留，故本次未删。）
-3. **`model/Tomcat/Tomcat.py` 的 PascalCase 命名**：审计建议改为 snake_case，但涉及包/目录与导入路径变更，未擅自改，是否处理？
-4. **随机文件名长度**：当前按你要求保持 8 位十六进制；审计建议提高到 16 位（64 bit）以降低本地多用户环境碰撞/预测风险，是否调整？
-5. **`success.txt` 明文凭据**：为保留工具后续利用所需的账号密码，结果文件仍记录 `username:password`（权限 0600），仅终端日志脱敏；如需改为脱敏或拆分受限凭据文件请确认。
-6. **CVE-2024-50379 返回地址语义**：检测改为探针验证后，命中返回的是已验证可执行探针 JSP 的地址，不再自动上传/返回 Godzilla Shell；如需命中后再竞争上传 Shell，请确认。
-7. **Git 历史清理（AUD-09）**：历史提交 `5fbd92c`/`1329cd4` 含第三方代理 IP，`7565fc4`/`0613d38` 含 `data/shell.jsp`；清理需重写历史且不可逆。参考命令（先备份/镜像仓库）：
+> 以下 7 项均已与用户确认：**全部保持现状、暂不修改**。本节保留问题说明与可选方案，供日后重新评估时参考。
+
+1. **README 作者语第 6 条默认 Webshell 口令/密钥**：维持原样（保留 `pass`/`xc`）。作者语内容按此前要求不改；如日后需要处理，可删除或迁移到受控内部文档。
+2. **死代码文件**：`model/ajp_body_request.py`、`model/not_found_exception.py` 保留、不删除（此前已按要求改为 snake_case 文件名，当前无任何引用）。
+3. **`model/Tomcat/Tomcat.py` 的 PascalCase 命名**：维持现状、不改名，避免包/目录与导入路径变更。
+4. **随机文件名长度**：保持 8 位十六进制（32 bit 空间），不调整为 16 位（64 bit）。
+5. **`success.txt` 明文凭据**：保持现状。结果文件仍记录 `username:password`（权限 `0600`）以供后续利用，仅终端日志脱敏；共享输出文件前请自行脱敏。
+6. **CVE-2024-50379 返回地址语义**：维持探针验证语义。命中返回已验证可执行探针 JSP 的地址（随机 `.Jsp`），不自动再竞争上传 Godzilla Shell。
+7. **Git 历史清理（AUD-09）**：暂不清理，历史提交 `5fbd92c`/`1329cd4`（第三方代理 IP）与 `7565fc4`/`0613d38`（已删除的 `data/shell.jsp`）保持原样。如日后决定公开仓库或被要求清理，可按以下步骤重写历史（不可逆，先做镜像备份，确认无协作者/镜像后再推送）：
    ```bash
    git clone --mirror <repo> repo-backup.git
    git filter-repo --replace-text <(printf '60.188.5.136==>0.0.0.0\n')
    git filter-repo --path data/shell.jsp --invert-paths
    git push --force --mirror
    ```
-   执行前请确认是否有其他协作者/镜像。
 
 ## 9. 本轮验证记录
 
@@ -181,6 +183,6 @@ main(argv)
 
 ## 10. 后续建议
 
-1. 确认第 8 节待定事项后做第二轮收尾（文档默认口令、死代码、命名、Git 历史、随机名长度、结果文件凭据策略）；
+1. 第 8 节 7 项已确认维持现状，本轮修复与文档同步到此收尾，无遗留代码动作；如日后改变决定，按对应条目单独处理即可；
 2. 如需更完整类型检查，可引入 `ruff`/`mypy` 并逐步补全类型标注（新模块已带类型注解）；
-3. 若计划公开仓库，发布前按上述说明清理 Git 历史并确认不含任何代理 IP、载荷副本与默认口令。
+3. 若计划公开仓库，发布前需先执行第 8 节第 7 条的 Git 历史清理（当前历史仍保留代理 IP 与 `data/shell.jsp` 对象），并在新仓库中确认不含任何代理 IP、载荷副本与默认口令。
