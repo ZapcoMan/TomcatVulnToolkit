@@ -89,6 +89,7 @@ def _race_rounds(base_url, payload, headers_put, headers_get):
     """
     upload_names = _generate_upload_names()
     target_urls = [f"{base_url}/{name}" for name in upload_names]
+    logger.info(f"{Fore.CYAN}[*] {CVE_ID} 随机上传文件名: {', '.join(upload_names)}，目标地址: {base_url}{Style.RESET_ALL}")
 
     def do_put(target):
         try:
