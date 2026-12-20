@@ -58,10 +58,11 @@ class AjpResponse:
 
     def parse_send_body_chunk(self, stream):
         """
-        解析发送的响应体块。
+        解析发送的响应体块：按声明长度读取数据，并消费末尾的 NUL 终止符。
         """
         self.data_length, = unpack(stream, ">H")
-        self.data = stream.read(self.data_length + 1)
+        self.data = stream.read(self.data_length)
+        stream.read(1)  # 末尾 \0 终止符，不计入响应体
 
     def parse_end_response(self, stream):
         """
