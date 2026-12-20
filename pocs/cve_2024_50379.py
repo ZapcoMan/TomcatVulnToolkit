@@ -141,8 +141,11 @@ def check_cve_2024_50379(url, config):
         logger.info(f"{Fore.YELLOW}[-] 已跳过 {CVE_ID} 检测（配置中已关闭）{Style.RESET_ALL}")
         return False, None, None
 
-    # 从配置字典中获取内嵌的 shell 载荷内容
-    payload = get_shell_content(config) or '<%-- 默认的 shell 内容 --%>'
+    # 从配置字典中获取内嵌的 shell 载荷内容并校验非空
+    payload = get_shell_content(config)
+    if not payload:
+        logger.error(f"[-] 未读取到 shell 载荷，跳过 {CVE_ID} 检测")
+        return False, None, None
 
     headers_put = {
         "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
