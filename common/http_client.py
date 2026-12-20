@@ -95,7 +95,12 @@ class HttpClient:
         kwargs.setdefault('timeout', self.timeout)
         if self.proxies is not None:
             kwargs.setdefault('proxies', self.proxies)
-        return self._session().request(method, url, **kwargs)
+        session = self._session()
+        try:
+            return session.request(method, url, **kwargs)
+        finally:
+            # 每个请求结束后清空线程本地 Cookie，避免不同凭据/请求之间串扰
+            session.cookies.clear()
 
     def get(self, url, **kwargs):
         """发送 GET 请求。"""
