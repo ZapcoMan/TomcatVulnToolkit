@@ -4,10 +4,13 @@
 # @File    : Tomcat.py
 # @Project : TomcatScan
 import base64
+import logging
 import socket
 
 from model.Tomcat.constants import prepare_ajp_forward_request
 from model.ajp_forward_request import REQUEST_METHODS, AjpForwardRequest
+
+logger = logging.getLogger(__name__)
 
 
 class Tomcat:
@@ -66,9 +69,12 @@ class Tomcat:
         - data_res: 响应数据对象列表。
         """
         self.req_uri = req_uri
+        method_code = REQUEST_METHODS.get(method)
+        if method_code is None:
+            raise ValueError(f"不支持的 AJP 请求方法: {method!r}")
         # 准备转发请求
         self.forward_request = prepare_ajp_forward_request(self.target_host, self.req_uri,
-                                                           method=REQUEST_METHODS.get(method))
+                                                           method=method_code)
 
         # 设置认证信息（Python 3 需显式进行 Base64 编码）
         if user is not None and password is not None:
@@ -91,8 +97,8 @@ class Tomcat:
         snd_hdrs_res = responses[0]
         # 中间的所有响应都是数据部分
         data_res = responses[1:-1]
-        # 如果数据部分为空，打印警告信息
+        # 如果数据部分为空，记录调试信息
         if len(data_res) == 0:
-            print("No data in response. Headers:%s\n" % snd_hdrs_res.response_headers)
+            logger.debug("AJP 响应无数据部分，响应头: %s", getattr(snd_hdrs_res, 'response_headers', None))
         # 返回头部信息和数据部分
         return snd_hdrs_res, data_res
