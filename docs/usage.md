@@ -133,7 +133,7 @@ check_cve_2017_12615_and_cnvd_2020_10487(url, config)   # CVE-2017-12615 + AJP �
   - 由 `CVE-2024-50379.enabled` 开关控制，`false` 时跳过；
   - URL 未显式指定端口时使用 `CVE-2024-50379.port`（默认 8080）；
   - 每轮对 2 个随机生成的 8 位十六进制 `.Jsp` 文件名并发执行 PUT 与 GET；
-  - 默认 `RACE_ROUNDS = 100` 轮/协议、`MAX_WORKERS = 64` 线程、`REQUEST_TIMEOUT = 3` 秒，均为 `pocs/cve_2024_50379.py` 模块常量（不在 `config.yaml` 中）；
+  - 默认 `RACE_ROUNDS = 100` 轮、`MAX_WORKERS = 64` 线程、`REQUEST_TIMEOUT = 3` 秒，均为 `pocs/cve_2024_50379.py` 模块常量（不在 `config.yaml` 中）；
   - 任意 GET 返回 `200` 或 `201` 即判定利用成功并返回对应 URL（未校验响应正文）。
 
 ---
