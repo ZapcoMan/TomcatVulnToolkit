@@ -236,13 +236,13 @@ TomcatVulnToolkit/
 ## 📌 其他功能and 作者语
 
 1. 引入配置文件，使得调整参数更加灵活。
-2. 增加处理登录时无法访问 URL 的情况，并在重试次数达到顶点时（默认 5 次）将 URL 从待检测列表中排除。
-3. 在上传成功或失败后删除 WAR 文件与 JSP 文件，避免磁盘空间浪费。
-4. 增加上传失败时重试机制（默认 10 次），避免网络问题或服务器偶尔响应慢导致上传失败。
-5. 使用随机生成的文件名增加脚本的灵活性和隐蔽性。
+2. 弱口令检测遇到目标无法访问时按 `retry.check_weak_password` 重试（默认 5 次，每次间隔 5 秒）；达到上限后记录日志并停止该 URL 的弱口令检测与后续 Webshell 部署。
+3. 临时 JSP 在打包 WAR 后立即删除；WAR 在部署流程结束（登录失败、上传成功或失败）后删除，避免磁盘空间浪费。
+4. WAR 部署上传发生网络异常或 HTTP 错误时按 `retry.deploy_godzilla_war` 重试（默认 10 次，每次间隔 5 秒），避免网络问题或服务器偶尔响应慢导致上传失败。
+5. 使用随机生成的文件名（`secrets.token_hex` 生成的 8 位十六进制，每次不同，并在生成时输出日志）增加脚本的灵活性和隐蔽性。
 6. 自定义 WebShell 默认使用 Godzilla 马，连接密码 `pass`，加密密钥 `xc`。
-7. 动态调整线程池大小：根据用户名和密码的组合队列计算调整线程池大小。
-8. 使用的 Tomcat 版本为 apache-tomcat-8.5.31，哥斯拉为最新版 [godzilla：https://github.com/BeichenDream/Godzilla/releases/tag/v4.0.1-godzilla](https://github.com/BeichenDream/Godzilla/releases/tag/v4.0.1-godzilla)。
+7. 动态调整线程池大小：按 URL × 用户名 × 密码的组合总数计算（每 `combination_per_thread` 个组合分配 1 个线程，下限 `min_workers`、上限 `max_workers_limit`），实际并发按 URL 数量封顶。
+8. 使用的 Tomcat 版本为 apache-tomcat-8.5.31，哥斯拉为最新版 [godzilla（v4.0.1-godzilla）](https://github.com/BeichenDream/Godzilla/releases/tag/v4.0.1-godzilla)。
 9. 项目中的字典较为简单，各位可以自行配置。
 10. CNVD-2020-10487 和 CVE-2020-1938 是同一个安全漏洞的不同命名。
 
