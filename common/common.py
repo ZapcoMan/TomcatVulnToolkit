@@ -3,9 +3,12 @@
 # @Author  : codervibe
 # @File    : common.py
 # @Project : TomcatScan
+import logging
 import random
 import secrets
 import struct
+
+logger = logging.getLogger(__name__)
 
 
 def unpack(stream, fmt):
@@ -88,8 +91,11 @@ def get_shell_content(config):
         config (dict): 全局配置字典
 
     返回:
-        str: files.shell_file_content 中的载荷内容，未配置时返回空字符串
+        str: files.shell_file_content 中的载荷内容，未配置或为空时返回空字符串
     """
     files_cfg = (config or {}).get('files') or {}
-    return files_cfg.get('shell_file_content') or ''
+    shell_content = files_cfg.get('shell_file_content') or ''
+    if not shell_content:
+        logger.error("[-] shell 载荷为空：请检查 config.yaml 中 files.shell_file_content 是否配置")
+    return shell_content
 
