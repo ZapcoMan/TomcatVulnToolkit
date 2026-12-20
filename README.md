@@ -1,190 +1,239 @@
-# TomcatScan 代码使用说明文档
+# TomcatVulnToolkit
 
-## 目录
+<div align="center">
 
-1. [项目简介](#项目简介)
-2. [环境配置](#环境配置)
-3. [代码结构](#代码结构)
-4. [主要功能](#主要功能)
-5. [使用方法](#使用方法)
-6. [配置文件](#配置文件)
-7. [常见问题](#常见问题)
-8. [支持漏洞](#支持漏洞)
-9. [免杀](#免杀)
-10. [其他功能and作者语](#其他功能and作者语)
+![Python](https://img.shields.io/badge/Python-3.8%2B-blue)
+![Requests](https://img.shields.io/badge/requests-2.32.3-green)
+![PyYAML](https://img.shields.io/badge/PyYAML-6.0.2-orange)
+![License](https://img.shields.io/badge/License-Apache%202.0-yellow)
+
+**基于 Python 的 Apache Tomcat 漏洞检测与弱口令利用工具**
+
+[快速开始](#-快速开始) • [项目结构](#-项目结构) • [功能概览](#-功能概览) • [配置说明](#-配置说明) • [文档索引](#-文档索引)
+
+</div>
 
 ---
 
-## 项目简介
+## 📋 项目简介
 
-`TomcatScan` 是一个用于检测 Tomcat 服务器漏洞的工具，支持以下主要功能：
+`TomcatVulnToolkit`（入口 `TomcatScan.py`）是一个面向**授权安全测试与本地靶场**的 Apache Tomcat 漏洞检测工具，支持检测 CVE-2017-12615、CVE-2020-1938 / CNVD-2020-10487（AJP 文件包含）、CVE-2024-50379（条件竞争致 RCE）三类漏洞，并内置 Tomcat Manager 弱口令检测与 WAR 包部署获取 Webshell 流程。
 
-- 检测 CVE-2017-12615、CVE-2020-1938 / CNVD-2020-10487、CVE-2024-50379 漏洞。
-- 进行弱口令检测，并在登录成功后部署 WAR 包获取 Webshell。
+> ⚠️ 本项目仅限**已获授权的安全测试、本地靶场与学习研究**使用，严禁用于未授权目标。
 
-## 环境配置
+### ✨ 核心特性
 
-确保你的环境中已安装 Python 3.8 及以上版本，并安装所需的依赖库。可以通过以下命令安装所有依赖：
+- 🎯 **多漏洞覆盖**：CVE-2017-12615（PUT 上传 3 种绕过）、AJP 文件包含（CVE-2020-1938 / CNVD-2020-10487）、CVE-2024-50379 条件竞争
+- 🔑 **弱口令检测 + WAR 部署**：Tomcat Manager Basic Auth 字典检测，成功后自动生成并上传 WAR 获取 Webshell
+- 🎲 **随机 8 位十六进制文件名**：WAR、Context 与 JSP 文件名均由 `secrets.token_hex` 生成，即时输出到日志
+- 🧵 **动态线程池**：按账号密码组合数计算并发，受 `max_workers_limit` 限制且不超过 URL 数量
+- ⚙️ **YAML 配置驱动**：线程池、重试、AJP 端口/文件/判定特征、CVE-2024-50379 开关与端口均可配置
+- 🌐 **AJP 协议自实现**：`model/` 封装 AJP Forward / Body 请求与响应解析，socket 带超时与关闭处理
+- 🔐 **统一载荷入口**：`common.get_shell_content()` 统一读取 `config.yaml` 内嵌载荷并做非空校验
+- 📝 **线程安全输出**：日志与 `success.txt` 结果追加写入加锁
+- 🖥️ **命令行友好**：支持 `-c/--config`、`--proxy`、`--no-proxy`，非交互环境默认不使用代理
+
+### 🛠️ 技术栈
+
+| 分类 | 技术 |
+|------|------|
+| **语言/运行** | Python 3.8+ |
+| **网络请求** | requests 2.32.3、urllib3 2.3.0 |
+| **协议实现** | AJP（socket + struct 自实现） |
+| **配置/解析** | PyYAML 6.0.2、beautifulsoup4 4.12.3 |
+| **CLI/日志** | argparse、logging、colorama 0.4.6 |
+| **随机生成** | secrets（随机文件名、随机 User-Agent） |
+
+---
+
+## 🚀 快速开始
+
+### ⚡ 前置要求
+
+- Python 3.8+
+- 可访问的目标（建议使用本地 Tomcat 靶场）
+
+### 1. 安装依赖
 
 ```bash
 pip install -r requirements.txt
 ```
 
-依赖库包括 `requests`, `PyYAML`, `beautifulsoup4`, `colorama`, `urllib3` 等。
+`requirements.txt` 已锁定版本：`requests`、`PyYAML`、`beautifulsoup4`、`colorama`、`urllib3` 及其传递依赖。
 
-## 代码结构
+### 2. 准备数据文件
 
-项目目录结构如下（模块文件统一采用 snake_case 命名）：
+在 `data/` 目录准备以下字典文件（每行一条，空行与 `#` 开头的注释行会被自动跳过）：
 
-```
-TomcatVulnToolkit/
-├── common/
-│   ├── __init__.py
-│   └── common.py
-├── data/
-│   ├── passwd.txt
-│   ├── urls.txt
-│   └── user.txt
-├── model/
-│   ├── __init__.py
-│   ├── ajp_body_request.py
-│   ├── ajp_forward_request.py
-│   ├── ajp_response.py
-│   ├── not_found_exception.py
-│   └── Tomcat/
-│       ├── __init__.py
-│       ├── Tomcat.py
-│       └── constants.py
-├── pocs/
-│   ├── __init__.py
-│   └── cve_2024_50379.py
-├── config.yaml
-├── requirements.txt
-├── LICENSE
-├── README.md
-└── TomcatScan.py
-```
+| 文件 | 用途 | 示例 |
+|---|---|---|
+| `data/urls.txt` | 目标 URL 列表 | `http://127.0.0.1:8080` |
+| `data/user.txt` | 用户名字典 | `admin` |
+| `data/passwd.txt` | 密码字典 | `tomcat` |
 
-每个文件的主要功能如下：
+### 3. 修改配置
 
-- **common/common.py**: 提供通用工具函数（AJP 字符串打包/解包、随机 User-Agent）。
-- **config.yaml**: 配置文件，包含线程池、代理、重试机制、AJP 与 CVE-2024-50379 检测、文件路径等配置信息。
-- **README.md**: 项目的使用说明文档。
-- **model/ajp_body_request.py**: 处理 AJP Body 请求的序列化和发送。
-- **model/ajp_forward_request.py**: 处理 AJP Forward 请求的创建、序列化和解析。
-- **model/ajp_response.py**: 解析 AJP 响应数据。
-- **model/not_found_exception.py**: 自定义异常类。
-- **model/Tomcat/constants.py**: 定义常量并构造 AJP Forward 请求。
-- **model/Tomcat/Tomcat.py**: 实现与 Tomcat 服务器的 AJP 连接和请求处理。
-- **pocs/cve_2024_50379.py**: CVE-2024-50379 漏洞检测脚本。
-- **TomcatScan.py**: 主程序逻辑，负责加载配置、初始化资源并启动漏洞检测流程。
+编辑根目录 `config.yaml`，默认配置已包含文件路径、线程池、重试、AJP 与 CVE-2024-50379 检测参数，Shell 载荷内嵌于 `files.shell_file_content`（必填且非空）。
 
-## 主要功能
-
-### 1. CVE-2017-12615 漏洞检测
-
-- 工具支持三种利用方式：
-
-  `PUT /1.jsp/`
-
-  `PUT /1.jsp%20`
-
-  `PUT /1.jsp::$DATA`
-
-- 成功上传后，工具会尝试访问并执行上传的 JSP 文件，判断是否能远程执行代码。
-- 对每种利用方式的结果分别记录成功或失败状态。
-
-### 2. CVE-2020-1938/CNVD-2020-10487 (AJP 协议本地文件包含漏洞)
-
-- 工具利用 AJP 协议进行本地文件包含（LFI）攻击，默认读取 WEB-INF/web.xml 文件，但文件路径和判断条件可以通过配置文件灵活调整。
-- 支持对目标文件中的关键字（例如 "Welcome"）进行自定义判断，确定文件读取成功与否。
-- 检测到文件包含成功后，详细记录成功的 URL 和读取到的敏感文件路径。
-
-### 3. 弱口令检测
-
-- 支持通过用户名与密码组合进行弱口令暴力破解。
-- 若登录成功，工具会自动尝试上传 WebShell 文件，提供远程管理和代码执行能力。
-- 登录成功以及 WebShell 上传的结果都会详细记录在日志文件中。
-
-### 4. 后台上传 WAR 包 `getshell`
-
-- 在弱口令破解成功后，工具会尝试通过 Tomcat 管理后台上传 `WAR` 包，以获取远程代码执行权限。
-- 部署的 `WAR` 包会自动在服务器上解压并生成 JSP Shell 文件，访问该文件后便可以获取 Shell 权限。
-- 支持通过配置文件自定义 Shell 文件的内容。
-
-### 5. Apache-Tomcat 条件竞争致远程代码执行漏洞 (CVE-2024-50379)
-
-- 由于 Apache Tomcat 在路径校验逻辑中存在缺陷，当在不区分大小写的系统（如 Windows）上启用了 default servlet 的写入功能（默认关闭）时，攻击者可构造恶意请求绕过路径一致性检查，从而可能上传 webshell 并造成远程代码执行。漏洞利用需要条件竞争，对网络以及机器性能环境等有一定要求。
-- 利用成功后 Windows 主机可能执行指定命令或访问上传的 JSP 文件。
-- 代码中注释的部分是原始计算器验证逻辑，当前版本直接写入 JSP Shell，与 CNVD-2020-10487 (AJP 协议本地文件包含漏洞) 一样使用哥斯拉 JSP 文件。
-  - 影响版本:
-  - Apache Tomcat 11.0.0-M1 到 11.0.1
-  - Apache Tomcat 10.1.1.0-M1 到 10.1.33
-  - Apache Tomcat 9.0.0.M1 到 9.0.97
-
-## 使用方法
-
-1. 准备包含 URL、用户名和密码的文本文件，分别命名为 `urls.txt`、`user.txt` 和 `passwd.txt`，放在 `data/` 目录下。
-2. `data/urls.txt` 保存格式：`http://127.0.0.1:8080` 或 `http://127.0.0.1:8080/manager/html`，脚本会自行判断处理。
-3. 在 `config.yaml` 中配置文件路径和其他设置（Shell 载荷内嵌于 `files.shell_file_content`）。
-4. 运行脚本，将会在 `success.txt` 文件中记录成功利用漏洞信息。
+### 4. 运行
 
 ```bash
-python TomcatScan.py
+python TomcatScan.py                      # 使用默认 config.yaml
+python TomcatScan.py --no-proxy           # 禁用代理
+python TomcatScan.py --proxy              # 使用 config.yaml 中启用的 proxies
+python TomcatScan.py -c custom.yaml       # 指定配置文件
 ```
 
-常用命令行参数：
+未传入 `--proxy/--no-proxy` 时：交互终端会询问 `是否使用代理？(Y/N)`；非交互环境默认不使用代理。
 
-```bash
-python TomcatScan.py -c config.yaml --no-proxy   # 禁用代理
-python TomcatScan.py -c config.yaml --proxy      # 使用配置文件中的 proxies
-```
+### 5. 查看结果
 
-未传入 `--proxy/--no-proxy` 时，交互终端会询问是否使用代理；非交互环境默认不使用代理。
+- 终端日志实时输出各漏洞检测过程、随机 WAR/JSP 文件名与完整访问地址；
+- 成功记录追加写入 `files.output_file`（默认 `success.txt`）。
 
-## 配置文件
-
-配置文件 `config.yaml` 包含了项目的各项配置参数，用户可以根据需要进行修改。主要配置项包括：
-
-- `files`: 文件路径配置（含 `shell_file_content` 内嵌载荷）
-- `thread_pool`: 线程池配置
-- `retry`: 重试机制配置
-- `cnvd_2020_10487`: CNVD-2020-10487 漏洞检测配置
-- `CVE-2024-50379`: CVE-2024-50379 检测开关与默认端口
-- `proxies`: 代理配置（按需取消注释并填写，仓库中不再内置第三方代理地址）
-
-## 常见问题
-
-### Q: 如何解决 SSL 证书验证失败的问题？
-
-A: 在 `TomcatScan.py` 中，部分 HTTP 请求设置了 `verify=False` 来忽略 SSL 证书验证。如果需要启用 SSL 验证，请移除该参数或设置为 `True`。
-
-### Q: 如何提高检测效率？
-
-A: 可以通过调整 `config.yaml` 中的 `thread_pool` 和 `retry` 配置来优化线程池大小和重试策略，从而提高检测效率。
-
-### Q: 如何调试日志？
-
-A: 日志级别默认为 `INFO`，可以在 `TomcatScan.py` 中调整 `logging.basicConfig` 的 `level` 参数来控制日志级别。例如：
-
-```python
-logging.basicConfig(level=logging.DEBUG, format='%(message)s')
-```
-
-## 支持漏洞
-
-1. CNVD-2020-10487 (AJP 协议本地文件包含) 漏洞检测，支持灵活配置目标文件路径与判断条件。
-2. CVE-2017-12615 文件上传漏洞的不同利用方式的检测。
-3. CVE-2024-50379 条件竞争致远程代码执行漏洞检测（可在配置中开关）。
-4. 弱口令爆破成功后自动配置 WAR 进行 getshell。
+📖 详细使用说明：[docs/usage.md](docs/usage.md)  
+⚙️ 配置项与命令行参数详解：[docs/configuration.md](docs/configuration.md)
 
 ---
 
-## 免杀
+## 📁 项目结构
 
-* 在配置文件中使用的免杀 JSP 代码使用了混淆代码、加密与解密、动态加载、环境检测四种方法来进行免杀。
+```
+TomcatVulnToolkit/
+├── 📄 README.md                       # 项目说明（本文件）
+├── 📄 config.yaml                     # 全局配置（线程池/重试/AJP/CVE-2024/文件路径/内嵌载荷）
+├── 📄 requirements.txt                # Python 依赖清单（UTF-8）
+├── 📄 LICENSE                         # Apache License 2.0
+├── 📄 TomcatScan.py                   # 主入口：配置加载、检测编排、弱口令 + WAR 部署、CLI
+├── 📂 common/
+│   ├── __init__.py
+│   └── common.py                      # AJP 字符串编解码、随机 UA、统一载荷读取
+├── 📂 model/
+│   ├── __init__.py
+│   ├── ajp_forward_request.py         # AJP Forward 请求序列化/解析/收发
+│   ├── ajp_response.py                # AJP 响应解析
+│   ├── ajp_body_request.py            # AJP Body 请求（当前未被主流程引用）
+│   ├── not_found_exception.py         # 自定义异常（当前未被引用）
+│   └── 📂 Tomcat/
+│       ├── __init__.py
+│       ├── Tomcat.py                  # AJP 连接与 perform_request
+│       └── constants.py               # AJP 常量与 Forward 请求模板
+├── 📂 pocs/
+│   ├── __init__.py
+│   └── cve_2024_50379.py              # CVE-2024-50379 条件竞争检测
+├── 📂 data/
+│   ├── urls.txt                       # 目标 URL 字典
+│   ├── user.txt                       # 用户名字典
+│   └── passwd.txt                     # 密码字典
+└── 📂 docs/
+    ├── usage.md                       # 使用说明与功能详解
+    ├── configuration.md               # 配置项与命令行参数详解
+    ├── code_status.md                 # 当前代码状态分析
+    ├── code_audit_report.md           # 白盒代码审计与质量评价报告
+    └── shell_payload_audit.md         # Shell 载荷统一读取与校验排查
+```
 
-## 其他功能and作者语
+---
+
+## 🧭 功能概览
+
+| 模块 | 代码入口 | 核心行为 | 可配置项 |
+|---|---|---|---|
+| CVE-2017-12615 | `TomcatScan.check_cve_2017_12615_and_cnvd_2020_10487` | PUT 上传 JSP（`/xxx.jsp/`、`/xxx.jsp%20`、`/xxx.jsp::$DATA`）后 GET 访问验证 | `files.shell_file_content` |
+| CVE-2020-1938 / CNVD-2020-10487 | 同上（AJP 分支） | 连接 AJP 端口发送 include 属性读取 `WEB-INF/web.xml`，匹配 `lfi_check` 特征 | `cnvd_2020_10487.port / file_path / lfi_check` |
+| CVE-2024-50379 | `pocs.cve_2024_50379.check_cve_2024_50379` | 64 线程并发 PUT/GET 条件竞争，每轮随机 2 个 `.Jsp` 文件名，GET 命中即成功 | `CVE-2024-50379.enabled / port`；`RACE_ROUNDS`、`MAX_WORKERS`、`REQUEST_TIMEOUT` 为模块常量 |
+| 弱口令检测 + WAR 部署 | `TomcatScan.check_weak_password` / `deploy_godzilla_war` | Manager `/manager/html` Basic Auth 字典检测；成功后生成 WAR 上传并访问随机 shell 地址 | `files.*`、`retry.*`、`thread_pool.*` |
+| 结果记录 | `TomcatScan.append_output` | 线程安全追加写入 `success.txt` | `files.output_file` |
+
+📖 每个模块的详细逻辑、影响版本与注意事项：[docs/usage.md](docs/usage.md)  
+⚠️ 当前检测判定的已知局限（状态码误判、TLS 校验关闭、代理覆盖范围等）：[docs/code_status.md](docs/code_status.md)
+
+---
+
+## ⚙️ 配置说明
+
+配置文件默认 `config.yaml`，顶层配置段如下：
+
+| 配置段 | 关键字段 | 说明 |
+|---|---|---|
+| `files` | `url_file` / `user_file` / `passwd_file` / `output_file` / `shell_file_content` | 字典与结果文件路径、内嵌 JSP 载荷（必填且非空） |
+| `thread_pool` | `max_workers_limit` / `min_workers` / `combination_per_thread` | 线程数上限、下限与组合换算比例 |
+| `retry` | `check_weak_password` / `deploy_godzilla_war` | 各自 `max_retries` 与 `retry_delay`（秒） |
+| `cnvd_2020_10487` | `port` / `file_path` / `lfi_check` | AJP 端口（默认 8009）、读取文件、命中特征串 |
+| `CVE-2024-50379` | `enabled` / `port` | 检测开关；URL 未显式带端口时使用的默认端口 |
+| `proxies` | `http` / `https` | 默认注释，按需取消注释并填写 |
+
+常用命令行参数：
+
+| 参数 | 说明 |
+|---|---|
+| `-c`, `--config` | 指定配置文件路径，默认 `config.yaml` |
+| `--proxy` | 使用配置文件中的 `proxies` |
+| `--no-proxy` | 禁用代理 |
+
+📖 配置项逐项说明、校验规则与注意事项：[docs/configuration.md](docs/configuration.md)
+
+---
+
+## 📚 文档索引
+
+| 文档 | 内容 |
+|---|---|
+| [docs/usage.md](docs/usage.md) | 使用方法、检测功能详解、支持漏洞、免杀说明、详细 FAQ 与已知限制 |
+| [docs/configuration.md](docs/configuration.md) | `config.yaml` 各字段与命令行参数详解、代理启用方式、配置校验规则 |
+| [docs/code_status.md](docs/code_status.md) | 当前代码状态分析：模块清单、运行链路、已具备的质量措施、遗留问题与验证记录 |
+| [docs/code_audit_report.md](docs/code_audit_report.md) | 白盒代码审计与质量评价报告（AUD-01 ~ AUD-10） |
+| [docs/shell_payload_audit.md](docs/shell_payload_audit.md) | Shell 载荷统一读取与校验排查记录 |
+
+---
+
+## ❓ 常见问题
+
+### 1. 启动报 `ModuleNotFoundError`
+
+请先执行 `pip install -r requirements.txt`，确认当前解释器已安装 `PyYAML` 与 `requests`。
+
+### 2. Shell 载荷为空 / 上传被跳过
+
+检查 `config.yaml` 的 `files.shell_file_content` 是否配置且非空；为空时配置校验会失败，WAR 生成、CVE-2017-12615 与 CVE-2024-50379 上传会被跳过并输出错误日志。详见 [docs/shell_payload_audit.md](docs/shell_payload_audit.md)。
+
+### 3. HTTPS 证书验证失败 / 如何开启校验
+
+当前代码所有 HTTP 请求使用 `verify=False`，且 `pocs/cve_2024_50379.py` 覆盖了进程级 SSL 上下文；`README` 旧版建议的“移除 `verify=False`”并不能通过配置项完成。详见 [docs/usage.md](docs/usage.md#常见问题) 与 [docs/code_status.md](docs/code_status.md)。
+
+### 4. 使用代理后仍有请求直连
+
+当前 `proxies` 仅传入弱口令检测的登录请求，其他检测与上传请求未使用代理。详见 [docs/configuration.md](docs/configuration.md)。
+
+更多 FAQ 与排错：[docs/usage.md](docs/usage.md#常见问题)
+
+---
+
+## 🛡️ 安全与合规提示
+
+- 仅对**自有或已获得明确书面授权**的目标执行检测与利用；
+- `config.yaml` 内嵌了完整 JSP 载荷，请勿将本项目直接公开部署或用于未授权场景；
+- 当前代码中已确认但尚未修复的安全与检测问题（TLS 校验关闭、状态码误判、明文凭据落盘、线程嵌套等），详见 [docs/code_status.md](docs/code_status.md) 与 [docs/code_audit_report.md](docs/code_audit_report.md)。
+
+---
+
+## 🤝 贡献指南
+
+1. Fork 本仓库
+2. 创建特性分支：`git checkout -b feature/AmazingFeature`
+3. 提交更改：`git commit -m 'Add some AmazingFeature'`
+4. 推送分支：`git push origin feature/AmazingFeature`
+5. 提交 Pull Request
+
+---
+
+## 📄 许可证
+
+仓库根目录 `LICENSE` 采用 Apache License 2.0；本项目仅供学习交流与授权安全测试使用。
+
+---
+
+## 📌 其他功能and 作者语
 
 1. 引入配置文件，使得调整参数更加灵活。
 2. 增加处理登录时无法访问 URL 的情况，并在重试次数达到顶点时（默认 5 次）将 URL 从待检测列表中排除。
@@ -196,3 +245,7 @@ logging.basicConfig(level=logging.DEBUG, format='%(message)s')
 8. 使用的 Tomcat 版本为 apache-tomcat-8.5.31，哥斯拉为最新版 [godzilla：https://github.com/BeichenDream/Godzilla/releases/tag/v4.0.1-godzilla](https://github.com/BeichenDream/Godzilla/releases/tag/v4.0.1-godzilla)。
 9. 项目中的字典较为简单，各位可以自行配置。
 10. CNVD-2020-10487 和 CVE-2020-1938 是同一个安全漏洞的不同命名。
+
+---
+
+*最后更新时间：2026-12-20*
