@@ -1,10 +1,9 @@
 # -*- coding: utf-8 -*-
-# @Time    : 13 1月 2025 11:56 下午
+# @Time    : 13 1月 2025 11:56 下午
 # @Author  : codervibe
-# @File    : AjpResponse.py
+# @File    : ajp_response.py
 # @Project : TomcatScan
 
-from . import AjpResponse
 from common.common import unpack, unpack_string
 
 
@@ -36,7 +35,7 @@ class AjpResponse:
         elif self.prefix_code == AjpResponse.GET_BODY_CHUNK:
             self.parse_get_body_chunk(stream)
         else:
-            raise NotImplementedError
+            raise NotImplementedError(f"未知的 AJP 响应包类型: {self.prefix_code}")
 
     def parse_send_headers(self, stream):
         """
