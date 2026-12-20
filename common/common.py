@@ -40,7 +40,7 @@ def unpack_string(stream):
         return None
     res, = unpack(stream, "%ds" % size)
     stream.read(1)  # \0
-    return res
+    return res.decode("utf-8", errors="replace")
 
 
 def pack_string(s):
