@@ -24,7 +24,7 @@ from bs4 import BeautifulSoup
 from colorama import Fore, Style
 from requests.auth import HTTPBasicAuth
 
-from common.common import getRandomUserAgent
+from common.common import getRandomUserAgent, get_shell_content
 from model.Tomcat import Tomcat
 from pocs.cve_2024_50379 import check_cve_2024_50379
 
@@ -90,27 +90,6 @@ def clean_url(url):
     if cleaned.endswith(suffix):
         cleaned = cleaned[:-len(suffix)].rstrip('/')
     return cleaned
-
-
-# 读取 shell 载荷内容：优先读取外置文件，兼容旧的内嵌配置
-def get_shell_content(config):
-    """
-    获取 JSP shell 载荷内容。
-
-    参数:
-        config (dict): 配置字典
-
-    返回:
-        str: shell 载荷内容
-    """
-    files_cfg = config.get('files', {})
-    shell_file = files_cfg.get('shell_file')
-    if shell_file and os.path.isfile(shell_file):
-        with open(shell_file, 'r', encoding='utf-8') as f:
-            return f.read()
-    if shell_file:
-        logger.warning(f"{Fore.YELLOW}[!] shell 文件 {shell_file} 不存在，尝试使用内嵌内容{Style.RESET_ALL}")
-    return files_cfg.get('shell_file_content') or ''
 
 
 # 追加写入结果文件，保证多线程下写入安全
@@ -666,6 +645,10 @@ def main(argv=None):
     # 验证配置文件
     if not validate_config(config):
         return
+
+    # 检查 shell 载荷是否可用
+    if not get_shell_content(config):
+        logger.warning(f"{Fore.YELLOW}[!] 未读取到 shell 载荷，文件上传与 WAR 部署将退回占位内容{Style.RESET_ALL}")
 
     # 决定代理配置
     proxies, should_continue = resolve_proxy(args, config)
