@@ -3,7 +3,6 @@
 # @Author  : codervibe
 # @File    : common.py
 # @Project : TomcatScan
-import os
 import random
 import secrets
 import struct
@@ -79,22 +78,4 @@ def getRandomUserAgent():
         'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/96.0.4664.110 Safari/537.36'
     ]
     return secrets.choice(user_agents)
-
-
-def get_shell_content(config):
-    """
-    读取 JSP Shell 载荷内容：优先从配置中的 shell_file 读取，兼容旧版内嵌 shell_file_content。
-
-    参数:
-        config (dict): 全局配置字典
-
-    返回:
-        str: shell 载荷内容；未配置或文件不存在时返回空字符串
-    """
-    files_cfg = (config or {}).get('files', {}) or {}
-    shell_file = files_cfg.get('shell_file')
-    if shell_file and os.path.isfile(shell_file):
-        with open(shell_file, 'r', encoding='utf-8') as f:
-            return f.read()
-    return files_cfg.get('shell_file_content') or ''
 
