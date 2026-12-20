@@ -1,14 +1,13 @@
-# AjpForwardRequest.py
 # -*- coding: utf-8 -*-
-# @Time    : 13 1月 2025 11:54 下午
+# @Time    : 13 1月 2025 11:54 下午
 # @Author  : codervibe
-# @File    : AjpForwardRequest.py
+# @File    : ajp_forward_request.py
 # @Project : TomcatScan
 import struct
 from io import BytesIO as StringIO
 
 from common.common import pack_string, unpack, unpack_string
-from model.AjpResponse import AjpResponse
+from model.ajp_response import AjpResponse
 
 # 定义HTTP请求方法的常量
 _, OPTIONS, GET, HEAD, POST, PUT, DELETE, TRACE, PROPFIND, PROPPATCH, MKCOL, COPY, MOVE, LOCK, UNLOCK, ACL, REPORT, VERSION_CONTROL, CHECKIN, CHECKOUT, UNCHECKOUT, SEARCH, MKWORKSPACE, UPDATE, LABEL, MERGE, BASELINE_CONTROL, MKACTIVITY = range(28)
@@ -34,6 +33,7 @@ ATTRIBUTES = [
     "context", "servlet_path", "remote_user", "auth_type", "query_string", "route", "ssl_cert",
     "ssl_cipher", "ssl_session", "req_attribute", "ssl_key_size", "secret", "stored_method"
 ]
+
 
 class AjpForwardRequest:
     """
@@ -140,8 +140,8 @@ class AjpForwardRequest:
         self.remote_addr = unpack_string(stream)
         self.remote_host = unpack_string(stream)
         self.server_name = unpack_string(stream)
-        self.server_port = unpack(stream, ">h")
-        self.is_ssl = unpack(stream, "?")
+        self.server_port, = unpack(stream, ">h")
+        self.is_ssl, = unpack(stream, "?")
         self.num_headers, = unpack(stream, ">H")
         self.request_headers = {}
         for i in range(self.num_headers):
@@ -149,7 +149,7 @@ class AjpForwardRequest:
             if code > 0xA000:
                 h_name = COMMON_HEADERS[code - 0xA001]
             else:
-                h_name = unpack(stream, "%ds" % code)
+                h_name, = unpack(stream, "%ds" % code)
                 stream.read(1)  # \0
             h_value = unpack_string(stream)
             self.request_headers[h_name] = h_value
@@ -166,8 +166,9 @@ class AjpForwardRequest:
             list: 响应数据列表
         """
         res = []
-        i = socket.sendall(self.serialize())
+        socket.sendall(self.serialize())
         if self.method == POST:
+            # 当前实现未发送 POST 请求体，直接返回避免阻塞等待响应
             return res
 
         r = AjpResponse.receive(stream)
@@ -185,7 +186,6 @@ class AjpForwardRequest:
             elif r.prefix_code == AjpResponse.SEND_BODY_CHUNK:
                 continue
             else:
-                raise NotImplementedError
-                break
+                raise NotImplementedError(f"未处理的 AJP 响应包类型: {r.prefix_code}")
 
         return res
