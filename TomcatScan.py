@@ -24,7 +24,7 @@ from bs4 import BeautifulSoup
 from colorama import Fore, Style
 from requests.auth import HTTPBasicAuth
 
-from common.common import getRandomUserAgent, get_shell_content
+from common.common import getRandomUserAgent
 from model.Tomcat import Tomcat
 from pocs.cve_2024_50379 import check_cve_2024_50379
 
@@ -131,7 +131,7 @@ def generate_war(config):
     返回:
         tuple: 包含WAR文件名、随机字符串和JSP文件名的元组
     """
-    shell_content = get_shell_content(config) or '<%-- 默认的 shell.jsp 内容 --%>'
+    shell_content = config['files'].get('shell_file_content', '<%-- 默认的 shell.jsp 内容 --%>')
     random_string = generate_random_string()
     war_file_name = f"{random_string}.war"
     shell_file_name = f"{generate_random_string()}.jsp"
@@ -413,7 +413,7 @@ def validate_config(config):
         return False
 
     required_fields = {
-        'files': ['url_file', 'user_file', 'passwd_file', 'output_file'],
+        'files': ['url_file', 'user_file', 'passwd_file', 'output_file', 'shell_file_content'],
         'retry': ['check_weak_password', 'deploy_godzilla_war'],
         'thread_pool': ['max_workers_limit', 'min_workers', 'combination_per_thread']
     }
@@ -426,12 +426,6 @@ def validate_config(config):
             if field not in config[section]:
                 logger.error(f"配置文件中 {section} 部分缺少 {field} 字段")
                 return False
-
-    # shell 载荷必须至少通过 shell_file 或 shell_file_content 之一提供
-    files_cfg = config['files']
-    if 'shell_file' not in files_cfg and 'shell_file_content' not in files_cfg:
-        logger.error("配置文件中 files 部分缺少 shell_file 或 shell_file_content 字段")
-        return False
 
     return True
 
@@ -453,7 +447,7 @@ def check_cve_2017_12615_and_cnvd_2020_10487(url, config):
     try:
         # 生成随机JSP文件名和shell内容
         jsp_file_name = f"{generate_random_string()}.jsp"
-        shell_file_content = get_shell_content(config) or '<%-- 默认的 shell 内容 --%>'
+        shell_file_content = config['files'].get('shell_file_content', '<%-- 默认的 shell 内容 --%>')
 
         headers = {
             "User-Agent": getRandomUserAgent(),
@@ -645,10 +639,6 @@ def main(argv=None):
     # 验证配置文件
     if not validate_config(config):
         return
-
-    # 检查 shell 载荷是否可用
-    if not get_shell_content(config):
-        logger.warning(f"{Fore.YELLOW}[!] 未读取到 shell 载荷，文件上传与 WAR 部署将退回占位内容{Style.RESET_ALL}")
 
     # 决定代理配置
     proxies, should_continue = resolve_proxy(args, config)
