@@ -7,9 +7,8 @@
 import argparse
 import logging
 import os
-import random
 import re
-import string
+import secrets
 import sys
 import threading
 import time
@@ -106,18 +105,18 @@ def append_output(output_file, line):
             f.write(line if line.endswith('\n') else line + '\n')
 
 
-# 生成随机的6位数字字母组合，用于WAR包和JSP文件名
-def generate_random_string(length=6):
+# 生成随机十六进制字符串，默认8位，用于WAR包和JSP文件名
+def generate_random_string(length=8):
     """
-    生成指定长度的随机字符串，包含字母和数字。
+    生成指定长度的随机十六进制字符串。
 
     参数:
-        length (int): 字符串长度，默认为6
+        length (int): 字符串长度，默认为8
 
     返回:
-        str: 生成的随机字符串
+        str: 由 0-9a-f 组成的随机字符串
     """
-    return ''.join(random.choices(string.ascii_letters + string.digits, k=length))
+    return secrets.token_hex((length + 1) // 2)[:length]
 
 
 # 生成 WAR 文件，其中包含 Godzilla Webshell
@@ -131,7 +130,7 @@ def generate_war(config):
     返回:
         tuple: 包含WAR文件名、随机字符串和JSP文件名的元组
     """
-    shell_content = config['files'].get('shell_file_content', '<%-- 默认的 shell.jsp 内容 --%>')
+    shell_content = config['files'].get('shell_file_content', '<%-- 默认的 shell 内容 --%>')
     random_string = generate_random_string()
     war_file_name = f"{random_string}.war"
     shell_file_name = f"{generate_random_string()}.jsp"
