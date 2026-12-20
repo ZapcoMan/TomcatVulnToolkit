@@ -4,11 +4,13 @@
 # @File    : common.py
 # @Project : TomcatScan
 import logging
-import random
 import secrets
 import struct
 
 logger = logging.getLogger(__name__)
+
+# AJP 字符串长度为无符号 16 位，0xFFFF 表示 null 字符串
+AJP_NULL_STRING = 0xFFFF
 
 
 def unpack(stream, fmt):
@@ -29,16 +31,16 @@ def unpack(stream, fmt):
 
 def unpack_string(stream):
     """
-    解包字符串。
+    解包字符串（AJP 无符号 16 位长度）。
 
     参数:
         stream (io.BytesIO): 字节流
 
     返回:
-        str: 解包后的字符串
+        str | None: 解包后的字符串，null 字符串返回 None
     """
-    size, = unpack(stream, ">h")
-    if size == -1:  # null string
+    size, = unpack(stream, ">H")
+    if size == AJP_NULL_STRING:  # null string
         return None
     res, = unpack(stream, "%ds" % size)
     stream.read(1)  # \0
@@ -47,21 +49,23 @@ def unpack_string(stream):
 
 def pack_string(s):
     """
-    打包字符串，添加长度信息。
+    打包字符串，按 UTF-8 编码后的字节数写入长度信息。
 
     参数:
-        s (str): 输入字符串
+        s (str | bytes | None): 输入字符串
 
     返回:
         bytes: 打包后的字节数据
     """
     if s is None:
-        return struct.pack(">h", -1)
-    l = len(s)
-    return struct.pack(">H%dsb" % l, l, s.encode('utf8'), 0)
+        return struct.pack(">H", AJP_NULL_STRING)
+    data = s if isinstance(s, (bytes, bytearray)) else str(s).encode('utf-8')
+    if len(data) >= AJP_NULL_STRING:
+        raise ValueError(f"AJP 字符串过长: {len(data)} 字节")
+    return struct.pack(">H", len(data)) + bytes(data) + b"\x00"
 
 
-def getRandomUserAgent():
+def get_random_user_agent():
     """
     获取随机的User-Agent。
 
@@ -98,4 +102,3 @@ def get_shell_content(config):
     if not shell_content:
         logger.error("[-] shell 载荷为空：请检查 config.yaml 中 files.shell_file_content 是否配置")
     return shell_content
-
