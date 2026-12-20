@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-# @Time    : 13 1月 2025 11:58 下午
+# @Time    : 13 1月 2025 11:58 下午
 # @Author  : codervibe
-# @File    : AjpBodyRequest.py
+# @File    : ajp_body_request.py
 # @Project : TomcatScan
 import struct
 
-from . import AjpResponse
+from model.ajp_response import AjpResponse
 
 
 class AjpBodyRequest:
@@ -38,9 +38,8 @@ class AjpBodyRequest:
         data = self.data_stream.read(AjpBodyRequest.MAX_REQUEST_LENGTH)
         if len(data) == 0:
             return struct.pack(">bbH", 0x12, 0x34, 0x00)
-        else:
-            res = struct.pack(">H", len(data))
-            res += data
+        res = struct.pack(">H", len(data))
+        res += data
         if self.data_direction == AjpBodyRequest.SERVER_TO_CONTAINER:
             header = struct.pack(">bbH", 0x12, 0x34, len(res))
         else:
@@ -57,7 +56,7 @@ class AjpBodyRequest:
         """
         while True:
             data = self.serialize()
-            socket.send(data)
+            socket.sendall(data)
             r = AjpResponse.receive(stream)
             while r.prefix_code != AjpResponse.GET_BODY_CHUNK and r.prefix_code != AjpResponse.SEND_HEADERS:
                 r = AjpResponse.receive(stream)
