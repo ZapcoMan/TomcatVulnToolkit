@@ -79,3 +79,17 @@ def getRandomUserAgent():
     ]
     return secrets.choice(user_agents)
 
+
+def get_shell_content(config):
+    """
+    统一读取配置中的 JSP Shell 载荷内容（仅从 config.yaml 内嵌字段读取，不读取外部文件）。
+
+    参数:
+        config (dict): 全局配置字典
+
+    返回:
+        str: files.shell_file_content 中的载荷内容，未配置时返回空字符串
+    """
+    files_cfg = (config or {}).get('files') or {}
+    return files_cfg.get('shell_file_content') or ''
+
